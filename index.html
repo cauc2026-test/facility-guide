@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>사업장 안내</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+
+body {
+    margin: 0;
+    text-align: center;
+    font-family: Arial, sans-serif;
+}
+
+h2 {
+    margin: 25px;
+}
+
+button {
+    width: 280px;
+    height: 55px;
+    margin: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+#homeButton {
+    display: none;
+}
+
+#map {
+    width: 100%;
+    height: 80vh;
+    display: none;
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+<h2>어떤 업무를 보러 오셨나요?</h2>
+
+<div id="menu">
+
+<button onclick="changeMap('map1.png')">
+화장 및 봉안(신규 및 연장) 접수
+</button>
+<br>
+
+<button onclick="changeMap('map2.png')">
+봉안 계약자 변경
+</button>
+<br>
+
+<button onclick="changeMap('map3.png')">
+안치단 사진 넣기
+</button>
+<br>
+
+<button onclick="changeMap('map4.png')">
+유골함 구입
+</button>
+<br>
+
+<button onclick="changeMap('map5.png')">
+식당
+</button>
+<br>
+
+<button onclick="changeMap('map6.png')">
+카페
+</button>
+
+</div>
+
+</div>
+
+
+<button id="homeButton" onclick="goHome()">
+처음으로 돌아가기
+</button>
+
+
+<div id="map"></div>
+
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+/* =========================
+   지도 이미지 설정
+========================= */
+
+var imageWidth = 837;
+var imageHeight = 1030;
+
+
+/* Leaflet 좌표 범위 (세로, 가로) */
+var bounds = [
+    [0, 0],
+    [1030, 837]
+];
+
+
+/* 지도 생성 */
+var map = L.map("map", {
+    crs: L.CRS.Simple,
+    minZoom: -2
+});
+
+
+var imageLayer = null;
+var gpsStarted = false;
+
+
+/* =========================
+   업무 선택 후 지도 표시
+========================= */
+
+function changeMap(imageName) {
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("map").style.display = "block";
+    document.getElementById("homeButton").style.display = "inline-block";
+
+    document.querySelector("h2").innerText = "안내 지도";
+
+
+    if (imageLayer) {
+        map.removeLayer(imageLayer);
+    }
+
+
+    imageLayer = L.imageOverlay(
+        imageName,
+        bounds
+    ).addTo(map);
+
+
+    map.fitBounds(bounds);
+
+
+    setTimeout(function() {
+        map.invalidateSize();
+    }, 100);
+
+ 
+
+    /* 지도 표시 후 GPS 시작 (아이폰 호환 고려) */
+    if (!gpsStarted) {
+        startGPS();
+        gpsStarted = true;
+    }
+}
+
+
+/* =========================
+   처음 화면으로 이동
+========================= */
+
+function goHome() {
+
+    document.getElementById("menu").style.display = "block";
+    document.getElementById("map").style.display = "none";
+    document.getElementById("homeButton").style.display = "none";
+
+    document.querySelector("h2").innerText =
+        "어떤 업무를 보러 오셨나요?";
+}
+
+
+/* =========================
+   GPS 기준 좌표 (예시)
+   좌상단: 위도 36 / 경도 120
+   우하단: 위도 35 / 경도 121
+========================= */
+
+// 지도 상단(북쪽) 위도
+var maxLat = 36.9700000;
+
+// 지도 하단(남쪽) 위도
+var minLat = 36.7700000;
+
+// 지도 왼쪽(서쪽) 경도
+var minLng = 127.152500;
+
+// 지도 오른쪽(동쪽) 경도
+var maxLng = 127.182500;
+
+
+/* =========================
+   GPS → 도면 좌표 변환
+========================= */
+
+function gpsToImage(lat, lng) {
+
+    let x =
+        (lng - minLng) /
+        (maxLng - minLng) *
+        imageWidth;
+
+
+    let y =
+        (maxLat - lat) /
+        (maxLat - minLat) *
+        imageHeight;
+
+
+    return [y, x];
+}
+
+
+/* =========================
+   현재 위치 표시
+========================= */
+
+var myLocation = null;
+
+
+function updateLocation(point) {
+
+
+    if (myLocation) {
+
+        myLocation.setLatLng(point);
+
+    } else {
+
+
+        myLocation = L.circleMarker(point, {
+
+            radius: 3,
+            color: "red",
+            fillColor: "red",
+            fillOpacity: 1
+
+        }).addTo(map)
+        .bindPopup("현재 위치");
+
+    }
+
+}
+
+
+/* =========================
+   스마트폰 GPS 실행
+========================= */
+
+function startGPS() {
+
+
+    if (!navigator.geolocation) {
+
+        alert("이 기기는 위치 서비스를 지원하지 않습니다.");
+        return;
+    }
+
+
+    navigator.geolocation.watchPosition(
+
+        function(position) {
+
+
+            let lat = position.coords.latitude;
+            let lng = position.coords.longitude;
+
+
+           let point = gpsToImage(lat, lng);
+
+          
+            updateLocation(point);
+
+        },
+
+
+        function(error) {
+
+
+            alert(
+                "GPS 오류 발생\n" +
+                "코드 : " + error.code +
+                "\n내용 : " +
+                error.message
+            );
+
+        },
+
+
+        {
+            enableHighAccuracy: true,
+            maximumAge: 1000,
+            timeout: 10000
+        }
+
+    );
+
+}
+
+</script>
+
+</body>
+
+</html>
